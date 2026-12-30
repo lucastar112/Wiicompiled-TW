@@ -1621,6 +1621,52 @@ void TeamWarfareRuntimeLog(std::uint32_t severity, const char* message) {
               << (message != nullptr ? message : "(null)") << std::endl;
 }
 
+namespace {
+template <typename T, typename Read>
+std::int32_t TeamWarfareTryRead(std::uint32_t address, T* value, Read read) noexcept {
+    if (value == nullptr) return 0;
+
+    // Contains() is deliberately a quiet membership check. Do this before the
+    // scalar read so an ordinary invalid DLL request does not enter
+    // Memory::ResolveRegion(), which emits the runtime's fatal-access dump.
+    // Keep the exception boundary as a second line of defence against a
+    // mapping change or an unexpected failure between the check and the read.
+    if (!Memory::Contains(address, sizeof(T))) {
+        *value = 0;
+        return 0;
+    }
+
+    try {
+        *value = read(address);
+        return 1;
+    } catch (const Memory::AccessViolation&) {
+        *value = 0;
+        return 0;
+    } catch (...) {
+        *value = 0;
+        return 0;
+    }
+}
+
+std::int32_t TeamWarfareRead8(void*, std::uint32_t address, std::uint8_t* value) noexcept {
+    return TeamWarfareTryRead(address, value, [](std::uint32_t a) { return Memory::Read8(a); });
+}
+std::int32_t TeamWarfareRead16(void*, std::uint32_t address, std::uint16_t* value) noexcept {
+    return TeamWarfareTryRead(address, value, [](std::uint32_t a) { return Memory::Read16(a); });
+}
+std::int32_t TeamWarfareRead32(void*, std::uint32_t address, std::uint32_t* value) noexcept {
+    return TeamWarfareTryRead(address, value, [](std::uint32_t a) { return Memory::Read32(a); });
+}
+std::int32_t TeamWarfareRead64(void*, std::uint32_t address, std::uint64_t* value) noexcept {
+    return TeamWarfareTryRead(address, value, [](std::uint32_t a) { return Memory::Read64(a); });
+}
+} // namespace
+
+TeamWarfareModule::GuestMemoryApi TeamWarfareModule::MakeGuestMemoryApi() noexcept {
+    return GuestMemoryApi{sizeof(GuestMemoryApi), nullptr, &TeamWarfareRead8, &TeamWarfareRead16,
+                          &TeamWarfareRead32, &TeamWarfareRead64};
+}
+
 // Runtime entry point: loads the configuration, brings up aurora and runs the game.
 int RuntimeMain(int argc, char** argv) {
     // Must run before the transcript duplicates stdout/stderr: it decides what
@@ -1699,9 +1745,8 @@ int RuntimeMain(int argc, char** argv) {
         SystemBridge::Initialize();
         TranslatedFunctionRegistry::Finalize();
 
-        // ABI v1 is deliberately lifecycle-only. Guest-memory access and translated
-        // function hooks will be added only after their ownership/threading contracts
-        // have been designed and independently tested.
+        // ABI v2 exposes checked, read-only guest-memory scalar access. Writes, raw
+        // pointers, translated calls and hooks remain intentionally unavailable.
         TeamWarfareModule::Module teamWarfareModule;
         if (g_teamWarfareProfile) {
             teamWarfareModule.Load(kMkwSetupVersion, &TeamWarfareRuntimeLog);

@@ -43,3 +43,8 @@ Then launch vanilla (without `--mod-profile=team-warfare`). The DLL should not b
 - Keep this test DLL separate from the proprietary Team Warfare Core.
 - Do not add guest-memory access or game hooks here. This test only validates load, ABI handshake, host logging and shutdown.
 - `TW_Initialize` and `TW_Shutdown` are `noexcept`; no exception crosses the C ABI.
+
+
+## ABI v2 guest-memory smoke test
+
+The test module now requires ABI v2 and checks the host-provided read-only scalar callbacks. It attempts a read at guest address `0x80000000` and a second read at `0x08000000`; the latter lies in an unmapped gap in the current Wii guest memory map. The module does not retain guest pointers or write guest memory.

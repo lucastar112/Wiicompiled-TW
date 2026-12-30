@@ -20,7 +20,10 @@ std::int32_t TW_Initialize(const TeamWarfareModule::HostApi* host) noexcept {
         host->structSize < sizeof(TeamWarfareModule::HostApi) ||
         host->abiVersion != TeamWarfareModule::kAbiVersion ||
         host->platform != TeamWarfareModule::Platform::WindowsX64 ||
-        host->log == nullptr) {
+        host->log == nullptr ||
+        host->guestMemory.structSize < sizeof(TeamWarfareModule::GuestMemoryApi) ||
+        host->guestMemory.read8 == nullptr || host->guestMemory.read16 == nullptr ||
+        host->guestMemory.read32 == nullptr || host->guestMemory.read64 == nullptr) {
         return 1;
     }
 
@@ -33,6 +36,29 @@ std::int32_t TW_Initialize(const TeamWarfareModule::HostApi* host) noexcept {
     Log(1, host->runtimeVersion != nullptr
         ? "Host runtime version string is available."
         : "Host runtime version string is unavailable.");
+
+    // Smoke-test a known mapped address and a deliberately unmapped address.
+    // The test never dereferences guest memory directly.
+    std::uint8_t value8 = 0;
+    std::uint16_t value16 = 0;
+    std::uint32_t value32 = 0;
+    std::uint64_t value64 = 0;
+    const bool read8 = g_host.guestMemory.read8(g_host.guestMemory.context, 0x80000000u, &value8) != 0;
+    const bool read16 = g_host.guestMemory.read16(g_host.guestMemory.context, 0x80000000u, &value16) != 0;
+    const bool read32 = g_host.guestMemory.read32(g_host.guestMemory.context, 0x80000000u, &value32) != 0;
+    const bool read64 = g_host.guestMemory.read64(g_host.guestMemory.context, 0x80000000u, &value64) != 0;
+    if (read8 && read16 && read32 && read64) {
+        Log(1, "Guest-memory read8/read16/read32/read64 at 0x80000000 succeeded.");
+    } else {
+        Log(2, "One or more guest-memory scalar reads at 0x80000000 were unavailable.");
+    }
+
+    std::uint32_t invalidValue = 0xFFFFFFFFu;
+    if (!g_host.guestMemory.read32(g_host.guestMemory.context, 0x08000000u, &invalidValue)) {
+        Log(1, "Unmapped guest-memory read at 0x08000000 was rejected safely.");
+    } else {
+        Log(2, "Address 0x08000000 is mapped in this runtime configuration.");
+    }
 
     return 0;
 }
