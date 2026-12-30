@@ -63,9 +63,10 @@ internal static class Program
                 return ConsoleCommands.CheckProducts(command, cancellationSignal.Token);
             }
 
-            if (command.Mode is AppMode.LaunchBase or AppMode.LaunchRetro)
+            if (command.Mode is AppMode.LaunchBase or AppMode.LaunchRetro or AppMode.LaunchTeamWarfare)
                 return GameLaunchService.LaunchAsync(
-                    command.Mode == AppMode.LaunchBase ? BuildProfile.Base : BuildProfile.RetroRewind)
+                    command.Mode == AppMode.LaunchRetro ? BuildProfile.RetroRewind : BuildProfile.Base,
+                    teamWarfare: command.Mode == AppMode.LaunchTeamWarfare)
                     .GetAwaiter().GetResult();
 
             if (command.Mode is AppMode.SilentInstall or AppMode.RepairProducts)

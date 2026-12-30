@@ -16,7 +16,7 @@ internal static class ConsoleCommands
         Console.Out.WriteLine("  --check-products [--install-dir <dir>] [--retro-dir <folder>] [--progress-json]");
         Console.Out.WriteLine("  --repair-products --install-dir <dir> --retro-dir <folder> " +
                              "(--download-retro-wfc-payload | --skip-retro-wfc-payload) [--progress-json]");
-        Console.Out.WriteLine("  --launch-retro | --launch-base");
+        Console.Out.WriteLine("  --launch-retro | --launch-base | --launch-team-warfare");
         Console.Out.WriteLine("  --uninstall --install-dir <dir>");
         Console.Out.WriteLine("  --version");
         return 0;

@@ -11,6 +11,7 @@ internal enum AppMode
     SelfTest,
     LaunchBase,
     LaunchRetro,
+    LaunchTeamWarfare,
     CheckProducts,
     RepairProducts,
     Version,
@@ -67,6 +68,7 @@ internal sealed class CommandLine
                 case "--self-test": result.Mode = AppMode.SelfTest; break;
                 case "--launch-base": result.Mode = AppMode.LaunchBase; break;
                 case "--launch-retro": result.Mode = AppMode.LaunchRetro; break;
+                case "--launch-team-warfare": result.Mode = AppMode.LaunchTeamWarfare; break;
                 case "--check-products": result.Mode = AppMode.CheckProducts; break;
                 case "--repair-products": result.Mode = AppMode.RepairProducts; break;
                 case "--portable": result.Portable = true; break;
@@ -124,6 +126,7 @@ internal sealed class CommandLine
         },
         [AppMode.LaunchBase] = new ModeRules { Flag = "--launch-base" },
         [AppMode.LaunchRetro] = new ModeRules { Flag = "--launch-retro" },
+        [AppMode.LaunchTeamWarfare] = new ModeRules { Flag = "--launch-team-warfare" },
         [AppMode.Uninstall] = new ModeRules { Flag = "--uninstall", RequiresInstallDirectory = true },
         [AppMode.SilentUninstall] = new ModeRules
         {

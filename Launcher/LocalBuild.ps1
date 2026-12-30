@@ -8,6 +8,8 @@ param(
     # retro-aware shard emission changes the content identity of every base_common shard.
     [Parameter(Mandatory)] [ValidateSet('base', 'retro-rewind', 'both')] [string]$Profile,
     [Parameter(Mandatory)] [string]$OutputDirectory,
+    # Prepared FetchContent dependency trees. Defaults to Workspace\Dependencies for existing workflows.
+    [string]$DependenciesDirectory = '',
     [string]$BaseOutputDirectory,
     [string]$RetroRewindPackageDirectory,
     [string]$RetroWfcOfflineDirectory,
@@ -444,7 +446,14 @@ try {
                 -TimeoutSeconds $translatorTimeoutSeconds
         }
 
-        $dependencies = Join-Path $Workspace 'Dependencies'
+        $dependencies = if ([string]::IsNullOrWhiteSpace($DependenciesDirectory)) {
+            Join-Path $Workspace 'Dependencies'
+        } else {
+            [IO.Path]::GetFullPath($DependenciesDirectory)
+        }
+        if (-not (Test-Path -LiteralPath $dependencies -PathType Container)) {
+            throw "Prepared dependency directory was not found: $dependencies. Run Launcher\\Prepare-Dependencies.ps1 first."
+        }
         # The precompiled-package gate re-hashes aurora-main and runtime/third_party under Windows
         # PowerShell, which takes long. Its verdict depends only on bytes the compile identity
         # covers (compiler, configure flags, Dawn, aurora-main, runtime/third_party) plus the

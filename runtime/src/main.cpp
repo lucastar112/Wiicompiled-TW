@@ -173,6 +173,7 @@ std::atomic_flag g_abortSignalHandled = ATOMIC_FLAG_INIT;
 std::atomic_bool g_fatalErrorReported{false};
 std::atomic_bool g_fatalPopupShown{false};
 bool g_headless = false;
+bool g_teamWarfareProfile = false;
 std::atomic<int> g_lastExitCode{0};
 std::atomic_bool g_exitCodeSet{false};
 
@@ -1639,10 +1640,27 @@ int RuntimeMain(int argc, char** argv) {
                              [](const char* arg) { return std::string_view(arg) == "--headless"; });
 
     try {
+        bool sawModProfile = false;
+        constexpr std::string_view teamWarfareArgument = "--mod-profile=team-warfare";
         for (int i = 1; i < argc; ++i) {
-            if (std::string_view(argv[i]) != "--headless" && !BootRace::ParseArgument(argv[i])) {
+            const std::string_view argument(argv[i]);
+            if (argument == "--headless") {
+                continue;
+            }
+            if (argument.compare(0, std::string_view("--mod-profile=").size(), "--mod-profile=") == 0) {
+                if (sawModProfile) {
+                    throw std::invalid_argument("The mod profile may only be specified once.");
+                }
+                sawModProfile = true;
+                if (argument != teamWarfareArgument) {
+                    throw std::invalid_argument("Unsupported mod profile. Supported profile: team-warfare.");
+                }
+                g_teamWarfareProfile = true;
+                continue;
+            }
+            if (!BootRace::ParseArgument(argv[i])) {
                 throw std::invalid_argument(std::string("Unknown command-line option '") + argv[i] +
-                                            "'; the game runtime only accepts --race[=<course id>], --race-cpu and --headless, use Config.toml through the installed host.");
+                                            "'; the game runtime accepts --race[=<course id>], --race-cpu, --headless and --mod-profile=team-warfare.");
             }
         }
         if (g_headless && !BootRace::Requested()) {
@@ -1668,7 +1686,8 @@ int RuntimeMain(int argc, char** argv) {
         }
         RuntimeConfigFile::LogLoadedConfig();
         if (!g_headless && RuntimeConfigFile::DiscordPresenceEnabled()) {
-            DiscordPresence::Initialize(RuntimeConfigFile::DiscordClientId(), "Mario Kart Wii");
+            DiscordPresence::Initialize(RuntimeConfigFile::DiscordClientId(),
+                                        g_teamWarfareProfile ? "Mario Kart Wii Team Warfare" : "Mario Kart Wii");
         }
         SystemBridge::Initialize();
         TranslatedFunctionRegistry::Finalize();

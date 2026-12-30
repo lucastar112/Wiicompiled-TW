@@ -4,7 +4,7 @@ namespace WiiCompiled.Setup.Windows;
 
 internal static class GameLaunchService
 {
-    public static Task<int> LaunchAsync(BuildProfile profile)
+    public static Task<int> LaunchAsync(BuildProfile profile, bool teamWarfare = false)
     {
         var installation = new Installation(AppContext.BaseDirectory);
         using var operation = InstallOperationLock.Acquire(installation.Root);
@@ -13,7 +13,7 @@ internal static class GameLaunchService
         PortableInstallHealing.HealMovedInstall(installation,
             new DelegatingInstallReporter(Console.Error.WriteLine));
         EnsureProductIsCurrent(installation, profile);
-        return Task.FromResult(LaunchInstalledProduct(installation, profile));
+        return Task.FromResult(LaunchInstalledProduct(installation, profile, teamWarfare));
     }
 
     private static void EnsureProductIsCurrent(Installation installation, BuildProfile profile)
@@ -41,7 +41,7 @@ internal static class GameLaunchService
         return installation.CheckRetroRewind(toolkitFingerprint, canonical, canonicalError);
     }
 
-    private static int LaunchInstalledProduct(Installation installation, BuildProfile profile)
+    private static int LaunchInstalledProduct(Installation installation, BuildProfile profile, bool teamWarfare)
     {
         var runtimeRoot = profile == BuildProfile.Base ? installation.BaseDirectory : installation.RetroDirectory;
         var runtime = profile == BuildProfile.Base ? installation.BaseExecutable : installation.RetroExecutable;
@@ -56,6 +56,8 @@ internal static class GameLaunchService
             WorkingDirectory = runtimeRoot,
             UseShellExecute = false
         };
+        if (teamWarfare)
+            info.ArgumentList.Add("--mod-profile=team-warfare");
         using var process = Process.Start(info) ?? throw new InvalidOperationException("Could not start the recomp.");
         process.WaitForExit();
         return process.ExitCode;

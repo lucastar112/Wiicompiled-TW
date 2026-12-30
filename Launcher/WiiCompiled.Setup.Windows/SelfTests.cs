@@ -644,6 +644,9 @@ internal static partial class SelfTests
         if (CommandLine.Parse(["--launch-retro"]).Mode != AppMode.LaunchRetro)
             throw new Exception("--launch-retro was not recognised.");
 
+        if (CommandLine.Parse(["--launch-team-warfare"]).Mode != AppMode.LaunchTeamWarfare)
+            throw new Exception("--launch-team-warfare was not recognised.");
+
         var check = CommandLine.Parse([
             "--check-products", "--install-dir", "C:\\Games\\MKW", "--retro-dir", "D:\\RetroRewind",
             "--progress-json"
@@ -664,6 +667,7 @@ internal static partial class SelfTests
         Rejects("An unknown Retro Rewind source flag", "--silent", "--game", "g.iso", "--retro-zip",
             "a.zip", "--skip-retro-wfc-payload");
         Rejects("--progress-json outside an install", "--launch-base", "--progress-json");
+        Rejects("runtime argument forwarding for Team Warfare", "--launch-team-warfare", "--", "--windowed");
         // The NAND flag is gone: Wheel Wizard writes paths.nand_root into Config.toml itself.
         Rejects("The removed NAND flag", "--silent", "--game", "g.iso", "--nand-dir", "D:\\Wii");
         Rejects("A payload option without the canonical Retro Rewind folder", "--silent", "--game",
