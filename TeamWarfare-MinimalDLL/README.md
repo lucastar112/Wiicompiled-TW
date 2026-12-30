@@ -1,0 +1,45 @@
+# Minimal Team Warfare test DLL (ABI v1)
+
+This is a lifecycle smoke-test module, not Team Warfare gameplay code. It validates the exact ABI v1 exports expected by the WiiCompiled M1 loader.
+
+## Build
+
+1. Apply the M1 runtime patch and build WiiCompiled.
+2. Open PowerShell in this folder.
+3. Run:
+
+   ```powershell
+   .\Build-TestDLL.ps1 -WiiCompiledRoot "C:\Users\lucas\source\repos\Wiicompiled"
+   ```
+
+The script automatically uses the pinned LLVM-MinGW, CMake and Ninja tools under `Launcher\artifacts\portable-tools` in your WiiCompiled checkout. It deliberately does not use CMake or MinGW from PATH, so devkitPro MSYS cannot accidentally select a 32-bit compiler. Run `Launcher\Prepare-PortableTools.ps1` first if those tools are missing. You can override the tool directory with `-Toolkit` if needed.
+
+The output is written to:
+
+```text
+<WiiCompiledRoot>\mods\team-warfare\TeamWarfare.dll
+```
+
+## Expected test
+
+Launch WiiCompiled using the Team Warfare profile. The runtime should print messages similar to:
+
+```text
+[team-warfare][info] Minimal Team Warfare test DLL initialized.
+[team-warfare][info] Host runtime version string is available.
+```
+
+On normal runtime shutdown, it should print:
+
+```text
+[team-warfare][info] Minimal Team Warfare test DLL shutting down.
+```
+
+Then launch vanilla (without `--mod-profile=team-warfare`). The DLL should not be loaded and none of its messages should appear.
+
+## Important
+
+- Build for Windows x64, not x86 or ARM64.
+- Keep this test DLL separate from the proprietary Team Warfare Core.
+- Do not add guest-memory access or game hooks here. This test only validates load, ABI handshake, host logging and shutdown.
+- `TW_Initialize` and `TW_Shutdown` are `noexcept`; no exception crosses the C ABI.

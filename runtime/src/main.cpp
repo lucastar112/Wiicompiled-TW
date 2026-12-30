@@ -84,6 +84,7 @@
 #endif
 #include "runtime_product.h"
 #include "recomp_mod_loader.h"
+#include "team_warfare_module.h"
 #include <aurora/aurora.h>
 #include <aurora/gfx.h>
 #include <dolphin/gx/GXAurora.h>
@@ -1614,6 +1615,12 @@ static void TerminateHandler() {
     std::_Exit(EXIT_FAILURE);
 }
 
+void TeamWarfareRuntimeLog(std::uint32_t severity, const char* message) {
+    const char* level = severity >= 3 ? "error" : severity == 2 ? "warning" : "info";
+    std::cerr << "[team-warfare][" << level << "] "
+              << (message != nullptr ? message : "(null)") << std::endl;
+}
+
 // Runtime entry point: loads the configuration, brings up aurora and runs the game.
 int RuntimeMain(int argc, char** argv) {
     // Must run before the transcript duplicates stdout/stderr: it decides what
@@ -1691,6 +1698,14 @@ int RuntimeMain(int argc, char** argv) {
         }
         SystemBridge::Initialize();
         TranslatedFunctionRegistry::Finalize();
+
+        // ABI v1 is deliberately lifecycle-only. Guest-memory access and translated
+        // function hooks will be added only after their ownership/threading contracts
+        // have been designed and independently tested.
+        TeamWarfareModule::Module teamWarfareModule;
+        if (g_teamWarfareProfile) {
+            teamWarfareModule.Load(kMkwSetupVersion, &TeamWarfareRuntimeLog);
+        }
 
         // Initialize Aurora (graphics backend)
         // We use auto backend (or specific if needed) and set a default window size.

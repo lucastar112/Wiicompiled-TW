@@ -1,0 +1,112 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <iterator>
+#include <stdexcept>
+#include <string>
+
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
+// Stable, C-compatible boundary for the first native Team Warfare module milestone.
+// Keep this header free of WiiCompiled C++ types and STL types in the ABI structs.
+namespace TeamWarfareModule {
+
+inline constexpr std::uint32_t kAbiVersion = 1;
+inline constexpr wchar_t kRelativeModulePath[] = L"mods\\team-warfare\\TeamWarfare.dll";
+
+enum class Platform : std::uint32_t { WindowsX64 = 1 };
+using LogFunction = void (*)(std::uint32_t severity, const char* message);
+
+struct HostApi {
+    std::uint32_t structSize;
+    std::uint32_t abiVersion;
+    Platform platform;
+    std::uint32_t reserved;
+    const char* runtimeVersion;
+    LogFunction log;
+};
+
+using InitializeFunction = std::int32_t (*)(const HostApi* host);
+using ShutdownFunction = void (*)();
+
+class Module final {
+public:
+    Module() = default;
+    ~Module() { Unload(); }
+    Module(const Module&) = delete;
+    Module& operator=(const Module&) = delete;
+
+    void Load(const char* runtimeVersion, LogFunction log) {
+#if defined(_WIN32)
+        if (handle_ != nullptr) throw std::logic_error("Team Warfare module is already loaded.");
+        wchar_t executablePath[32768]{};
+        const DWORD length = GetModuleFileNameW(nullptr, executablePath,
+                                                 static_cast<DWORD>(std::size(executablePath)));
+        if (length == 0 || length >= std::size(executablePath))
+            throw std::runtime_error("Could not determine the WiiCompiled executable directory.");
+
+        const std::filesystem::path modulePath =
+            std::filesystem::path(executablePath).parent_path() / kRelativeModulePath;
+        handle_ = LoadLibraryW(modulePath.c_str());
+        if (handle_ == nullptr)
+            throw std::runtime_error("Team Warfare profile selected, but TeamWarfare.dll could not be loaded from " +
+                                     modulePath.string() + " (Windows error " +
+                                     std::to_string(GetLastError()) + ").");
+
+        const auto initialize = reinterpret_cast<InitializeFunction>(GetProcAddress(handle_, "TW_Initialize"));
+        shutdown_ = reinterpret_cast<ShutdownFunction>(GetProcAddress(handle_, "TW_Shutdown"));
+        if (initialize == nullptr || shutdown_ == nullptr) {
+            UnloadLibraryOnly();
+            throw std::runtime_error("TeamWarfare.dll must export TW_Initialize and TW_Shutdown (ABI v1).");
+        }
+
+        const HostApi host{sizeof(HostApi), kAbiVersion, Platform::WindowsX64, 0, runtimeVersion, log};
+        if (initialize(&host) != 0) {
+            UnloadLibraryOnly();
+            throw std::runtime_error("TeamWarfare.dll rejected initialization (TW_Initialize returned failure).");
+        }
+        initialized_ = true;
+#else
+        (void)runtimeVersion;
+        (void)log;
+        throw std::runtime_error("The Team Warfare native DLL profile is currently supported only by Windows x64.");
+#endif
+    }
+
+    void Unload() noexcept {
+#if defined(_WIN32)
+        if (handle_ == nullptr) return;
+        if (initialized_ && shutdown_ != nullptr) {
+            try { shutdown_(); } catch (...) { /* Never allow exceptions across the C ABI. */ }
+        }
+        initialized_ = false;
+        shutdown_ = nullptr;
+        FreeLibrary(handle_);
+        handle_ = nullptr;
+#endif
+    }
+
+private:
+#if defined(_WIN32)
+    void UnloadLibraryOnly() noexcept {
+        if (handle_ != nullptr) FreeLibrary(handle_);
+        handle_ = nullptr;
+        shutdown_ = nullptr;
+        initialized_ = false;
+    }
+    HMODULE handle_ = nullptr;
+    ShutdownFunction shutdown_ = nullptr;
+    bool initialized_ = false;
+#endif
+};
+
+} // namespace TeamWarfareModule
