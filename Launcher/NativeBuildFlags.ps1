@@ -4,6 +4,8 @@
 # the user's machine compiles, so any flag divergence is an ABI/ODR hazard, not just a rebuild.
 # The flag fingerprint below is recorded in the package provenance and re-checked before use.
 
+Import-Module Microsoft.PowerShell.Utility -ErrorAction Stop
+
 Set-StrictMode -Version 3.0
 
 function Assert-File([string]$Path, [string]$Description) {
@@ -16,10 +18,26 @@ function Assert-Directory([string]$Path, [string]$Description) {
 
 function Get-MkwFileSha256([string]$Path) {
     <#
-    Lower-case SHA-256 of one file. -LiteralPath is required: Get-FileHash treats a positional
-    path as a wildcard, so an install directory containing [, ] or * would hash the wrong file.
+    Lower-case SHA-256 of one file.
+    Uses .NET directly to avoid relying on PowerShell module auto-loading.
     #>
-    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    $stream = $null
+
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        $hash = $sha256.ComputeHash($stream)
+
+        return ([System.BitConverter]::ToString($hash) -replace '-', '').ToLowerInvariant()
+    }
+    finally {
+        if ($null -ne $stream) {
+            $stream.Dispose()
+        }
+
+        $sha256.Dispose()
+    }
 }
 
 function Get-MkwToolchainPath([string]$ToolchainRoot) {
