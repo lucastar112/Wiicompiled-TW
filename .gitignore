@@ -77,3 +77,4 @@ output.txt
 # Operating System
 .DS_Store
 /translator/.vs
+*.patch
