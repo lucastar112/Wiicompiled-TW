@@ -16,11 +16,11 @@
 #include <windows.h>
 #endif
 
-// Stable native-module ABI boundary. ABI structs use fixed-width scalar types and
-// function pointers only; no WiiCompiled implementation types cross the DLL boundary.
+// Stable, C-compatible boundary for the first native Team Warfare module milestone.
+// Keep this header free of WiiCompiled C++ types and STL types in the ABI structs.
 namespace TeamWarfareModule {
 
-inline constexpr std::uint32_t kAbiVersion = 2;
+inline constexpr std::uint32_t kAbiVersion = 3;
 inline constexpr wchar_t kRelativeModulePath[] = L"mods\\team-warfare\\TeamWarfare.dll";
 
 enum class Platform : std::uint32_t { WindowsX64 = 1 };
@@ -42,6 +42,27 @@ struct GuestMemoryApi {
     Read64Function read64;
 };
 
+// A scheduled callback is invoked synchronously on the WiiCompiled guest-execution
+// host thread at a bounded GuestWait dispatch opportunity. The host does not own
+// userData; the module must keep it alive until callback execution or shutdown.
+using TaskCallback = void (*)(void* userData);
+using ScheduleTaskFunction = std::int32_t (*)(void* context, TaskCallback callback,
+                                               void* userData, std::uint64_t* taskId);
+
+enum class TaskSubmitStatus : std::int32_t {
+    Accepted = 0,
+    InvalidCallback = 1,
+    QueueFull = 2,
+    NotRunning = 3,
+    InvalidIdOutput = 4,
+};
+
+struct TaskSchedulingApi {
+    std::uint32_t structSize;
+    void* context;
+    ScheduleTaskFunction schedule;
+};
+
 struct HostApi {
     std::uint32_t structSize;
     std::uint32_t abiVersion;
@@ -50,11 +71,13 @@ struct HostApi {
     const char* runtimeVersion;
     LogFunction log;
     GuestMemoryApi guestMemory;
+    TaskSchedulingApi taskScheduling;
 };
 
 using InitializeFunction = std::int32_t (*)(const HostApi* host);
 using ShutdownFunction = void (*)();
 GuestMemoryApi MakeGuestMemoryApi() noexcept;
+TaskSchedulingApi MakeTaskSchedulingApi() noexcept;
 
 class Module final {
 public:
@@ -84,14 +107,21 @@ public:
         shutdown_ = reinterpret_cast<ShutdownFunction>(GetProcAddress(handle_, "TW_Shutdown"));
         if (initialize == nullptr || shutdown_ == nullptr) {
             UnloadLibraryOnly();
-            throw std::runtime_error("TeamWarfare.dll must export TW_Initialize and TW_Shutdown (ABI v2).");
+            throw std::runtime_error("TeamWarfare.dll must export TW_Initialize and TW_Shutdown (ABI v3).");
         }
 
         const GuestMemoryApi memory = MakeGuestMemoryApi();
-        const HostApi host{sizeof(HostApi), kAbiVersion, Platform::WindowsX64, 0, runtimeVersion, log, memory};
+        const HostApi host{sizeof(HostApi), kAbiVersion, Platform::WindowsX64, 0, runtimeVersion, log,
+                           memory, MakeTaskSchedulingApi()};
         if (initialize(&host) != 0) {
-            UnloadLibraryOnly();
-            throw std::runtime_error("TeamWarfare.dll rejected initialization (TW_Initialize returned failure).");
+            const std::int32_t initResult = initialize(&host);
+
+            if (initResult != 0) {
+                throw std::runtime_error(
+                    "TeamWarfare.dll rejected initialization "
+                    "(TW_Initialize returned " +
+                    std::to_string(initResult) + ").");
+            }
         }
         initialized_ = true;
 #else

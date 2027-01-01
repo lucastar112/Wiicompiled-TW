@@ -5,7 +5,7 @@ param(
     [string]$DependenciesDirectory = (Join-Path $PSScriptRoot 'Launcher\artifacts\dependencies'),
     [string]$OutputDirectory = (Join-Path $PSScriptRoot 'build\TeamWarfare'),
     [string]$SetupOutputDirectory = (Join-Path $PSScriptRoot 'build\Setup'),
-    [ValidateRange(0, 256)] [int]$Parallel = 0,
+    [ValidateRange(0, 256)] [int]$Parallel = 12,
     [ValidateSet('v2', 'v3')] [string]$X86CpuProfile = 'v3',
     [switch]$SkipSetup,
     [switch]$ForceCleanBuild

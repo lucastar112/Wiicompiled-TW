@@ -502,7 +502,7 @@ try {
             }
         }
         $nativeOptions = @("-DMKW_TRANSLATED_COMPILE_JOBS=$translatedJobs", "-DMKW_X86_CPU_PROFILE=$X86CpuProfile",
-            '-DMKW_BUILD_PLATFORM_TESTS=OFF')
+            '-DMKW_BUILD_PLATFORM_TESTS=ON')
         # Passed only when raised, so the default configure options (and the kept build cache) stay as before.
         if ($translatedV4) {
             $nativeOptions += '-DMKW_TRANSLATED_X86_CPU_PROFILE=v4'

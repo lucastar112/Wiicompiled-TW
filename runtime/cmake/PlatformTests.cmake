@@ -162,6 +162,18 @@ set_target_properties(mkw_team_warfare_task_queue_tests PROPERTIES UNITY_BUILD O
 add_test(NAME mkw_team_warfare_task_queue_tests COMMAND mkw_team_warfare_task_queue_tests)
 set_tests_properties(mkw_team_warfare_task_queue_tests PROPERTIES TIMEOUT 30)
 
+add_executable(mkw_team_warfare_task_dispatcher_tests
+    "${MKW_TEST_RUNTIME_DIR}/tests/team_warfare_task_dispatcher_tests.cpp"
+    "${MKW_TEST_RUNTIME_DIR}/src/team_warfare_task_dispatcher.cpp"
+    "${MKW_TEST_RUNTIME_DIR}/src/team_warfare_task_queue.cpp")
+target_include_directories(mkw_team_warfare_task_dispatcher_tests PRIVATE
+    "${MKW_TEST_RUNTIME_DIR}/include")
+target_compile_features(mkw_team_warfare_task_dispatcher_tests PRIVATE cxx_std_17)
+target_link_libraries(mkw_team_warfare_task_dispatcher_tests PRIVATE Threads::Threads)
+set_target_properties(mkw_team_warfare_task_dispatcher_tests PROPERTIES UNITY_BUILD OFF)
+add_test(NAME mkw_team_warfare_task_dispatcher_tests COMMAND mkw_team_warfare_task_dispatcher_tests)
+set_tests_properties(mkw_team_warfare_task_dispatcher_tests PROPERTIES TIMEOUT 30)
+
 target_link_libraries(mkw_memory_access_tests PRIVATE Threads::Threads)
 target_link_libraries(mkw_runtime_config_tests PRIVATE Threads::Threads)
 
@@ -297,6 +309,8 @@ if(TARGET gx_fifo_tests)
     target_compile_definitions(mkw_gx_sync_tests PRIVATE MKW_GX_COPY_TESTING=1)
     add_executable(mkw_gx_pure_native_tests
         "${MKW_TEST_RUNTIME_DIR}/tests/gx_pure_native_tests.cpp"
+        "${MKW_TEST_RUNTIME_DIR}/src/team_warfare_task_dispatcher.cpp"
+        "${MKW_TEST_RUNTIME_DIR}/src/team_warfare_task_queue.cpp"
         "${MKW_AURORA_DIR}/tests/gx_test_stubs.cpp"
         ${_mkw_gx_encoder_sources})
     target_compile_definitions(mkw_gx_pure_native_tests PRIVATE MKW_GX_WORKER_TESTING=1)

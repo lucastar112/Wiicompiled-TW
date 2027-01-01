@@ -1,4 +1,4 @@
-# Minimal Team Warfare test DLL (ABI v1)
+# Minimal Team Warfare test DLL (ABI v3)
 
 This is a lifecycle smoke-test module, not Team Warfare gameplay code. It validates the exact ABI v1 exports expected by the WiiCompiled M1 loader.
 
@@ -45,6 +45,9 @@ Then launch vanilla (without `--mod-profile=team-warfare`). The DLL should not b
 - `TW_Initialize` and `TW_Shutdown` are `noexcept`; no exception crosses the C ABI.
 
 
-## ABI v2 guest-memory smoke test
+## ABI v3 guest-memory and task-scheduling smoke test
 
 The test module now requires ABI v2 and checks the host-provided read-only scalar callbacks. It attempts a read at guest address `0x80000000` and a second read at `0x08000000`; the latter lies in an unmapped gap in the current Wii guest memory map. The module does not retain guest pointers or write guest memory.
+
+
+The ABI v3 test also submits one task during `TW_Initialize`. When the runtime reaches an eligible guest-thread wait service point, the callback logs `Scheduled task executed on the guest execution thread.` This is an integration smoke test of actual callback dispatch, not a per-frame scheduling guarantee. Rebuild this DLL against the v3 header before launching the updated runtime.

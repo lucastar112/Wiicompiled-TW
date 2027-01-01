@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hle_stubs.h"
+#include "team_warfare_task_dispatcher.h"
 
 namespace GuestWait {
 
@@ -34,6 +35,7 @@ inline void ServiceGuestTiming() {
     // processor and the GX worker. The pumps below run guest callbacks on the guest stack and
     // touch the alarm queue and other single-threaded guest state, so only the guest thread may
     // run them.
+    std::cout << "ServiceGuestTiming called. t_runningGuest: " << t_runningGuest << ", t_callbacksBlocked: " << t_callbacksBlocked << std::endl;
     if (!t_runningGuest || t_callbacksBlocked) {
         return;
     }
@@ -43,6 +45,10 @@ inline void ServiceGuestTiming() {
     VI_HLE_ProcessRetracesDeferred(8);
     OS_HLE_ProcessAlarmsDeferred(8);
     Audio_HLE_PollDeferred();
+
+    // Native Team Warfare tasks are serviced opportunistically at this safe
+    // guest-thread wait point. Dispatch is bounded to avoid starving guest work.
+    TeamWarfareModule::GetTaskDispatcher().Dispatch();
 }
 
 } // namespace GuestWait

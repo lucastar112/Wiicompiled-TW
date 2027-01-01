@@ -75,6 +75,7 @@
 #include "fiber_manager.h"
 #include "gx_worker.h"
 #include "guest_wait.h"
+#include "team_warfare_task_dispatcher.h"
 #include "hle_stubs.h"
 #include "runtime_config.h"
 #include "runtime_log.h"
@@ -1667,6 +1668,28 @@ TeamWarfareModule::GuestMemoryApi TeamWarfareModule::MakeGuestMemoryApi() noexce
                           &TeamWarfareRead32, &TeamWarfareRead64};
 }
 
+namespace {
+std::int32_t TeamWarfareScheduleTask(void*, TeamWarfareModule::TaskCallback callback,
+                                     void* userData, std::uint64_t* taskId) noexcept {
+    const auto result = TeamWarfareModule::GetTaskDispatcher().Submit(callback, userData, taskId);
+    static_assert(static_cast<std::int32_t>(TeamWarfareModule::TaskQueue::SubmitResult::Accepted) ==
+                  static_cast<std::int32_t>(TeamWarfareModule::TaskSubmitStatus::Accepted));
+    static_assert(static_cast<std::int32_t>(TeamWarfareModule::TaskQueue::SubmitResult::InvalidCallback) ==
+                  static_cast<std::int32_t>(TeamWarfareModule::TaskSubmitStatus::InvalidCallback));
+    static_assert(static_cast<std::int32_t>(TeamWarfareModule::TaskQueue::SubmitResult::QueueFull) ==
+                  static_cast<std::int32_t>(TeamWarfareModule::TaskSubmitStatus::QueueFull));
+    static_assert(static_cast<std::int32_t>(TeamWarfareModule::TaskQueue::SubmitResult::NotRunning) ==
+                  static_cast<std::int32_t>(TeamWarfareModule::TaskSubmitStatus::NotRunning));
+    static_assert(static_cast<std::int32_t>(TeamWarfareModule::TaskQueue::SubmitResult::InvalidIdOutput) ==
+                  static_cast<std::int32_t>(TeamWarfareModule::TaskSubmitStatus::InvalidIdOutput));
+    return static_cast<std::int32_t>(result);
+}
+} // namespace
+
+TeamWarfareModule::TaskSchedulingApi TeamWarfareModule::MakeTaskSchedulingApi() noexcept {
+    return TaskSchedulingApi{sizeof(TaskSchedulingApi), nullptr, &TeamWarfareScheduleTask};
+}
+
 // Runtime entry point: loads the configuration, brings up aurora and runs the game.
 int RuntimeMain(int argc, char** argv) {
     // Must run before the transcript duplicates stdout/stderr: it decides what
@@ -1745,8 +1768,8 @@ int RuntimeMain(int argc, char** argv) {
         SystemBridge::Initialize();
         TranslatedFunctionRegistry::Finalize();
 
-        // ABI v2 exposes checked, read-only guest-memory scalar access. Writes, raw
-        // pointers, translated calls and hooks remain intentionally unavailable.
+        // ABI v3 exposes checked read-only guest memory and bounded guest-thread
+        // task scheduling. Writes, raw pointers, translated calls and hooks remain unavailable.
         TeamWarfareModule::Module teamWarfareModule;
         if (g_teamWarfareProfile) {
             teamWarfareModule.Load(kMkwSetupVersion, &TeamWarfareRuntimeLog);
@@ -1960,10 +1983,12 @@ int RuntimeMain(int argc, char** argv) {
         currentEntryLabel = label;
         g_lastEntryLabel = currentEntryLabel;
 
+        auto& teamWarfareDispatcher = TeamWarfareModule::GetTaskDispatcher();
         {
             GuestWait::GuestThreadScope guestThreadScope;
             InvokeIndirectCpu(entry->address, &cpu);
         }
+        teamWarfareDispatcher.Shutdown();
         const uint32_t result = cpu.gpr[3];
         RT_LOG(RT_TAG_RUNTIME) << label << " => 0x" << std::hex << result << std::dec << " (" << result << ")" << std::endl;
         
@@ -1979,6 +2004,7 @@ int RuntimeMain(int argc, char** argv) {
         ShutdownProcessTranscript();
         return 0;
     } catch (const Memory::AccessViolation& ex) {
+        TeamWarfareModule::GetTaskDispatcher().Shutdown();
         std::cerr << "Runtime error: " << ex.what() << std::endl;
         DumpAccessViolationReport(ex, currentEntryLabel);
         std::ostringstream details;
@@ -1999,6 +2025,7 @@ int RuntimeMain(int argc, char** argv) {
         ShutdownProcessTranscript();
         return 1;
     } catch (const std::exception& ex) {
+        TeamWarfareModule::GetTaskDispatcher().Shutdown();
         std::cerr << "Runtime error: " << ex.what() << std::endl;
         SystemBridge::DumpCpuState(TryGetCpuContext());
         SteamInputLayout::Release();
