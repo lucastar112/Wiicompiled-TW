@@ -150,6 +150,18 @@ add_test(NAME mkw_log_paths_tests COMMAND mkw_log_paths_tests)
 
 add_executable(mkw_nand_settings_tests "${MKW_TEST_RUNTIME_DIR}/tests/nand_settings_tests.cpp")
 find_package(Threads REQUIRED)
+
+add_executable(mkw_team_warfare_task_queue_tests
+    "${MKW_TEST_RUNTIME_DIR}/tests/team_warfare_task_queue_tests.cpp"
+    "${MKW_TEST_RUNTIME_DIR}/src/team_warfare_task_queue.cpp")
+target_include_directories(mkw_team_warfare_task_queue_tests PRIVATE
+    "${MKW_TEST_RUNTIME_DIR}/include")
+target_compile_features(mkw_team_warfare_task_queue_tests PRIVATE cxx_std_17)
+target_link_libraries(mkw_team_warfare_task_queue_tests PRIVATE Threads::Threads)
+set_target_properties(mkw_team_warfare_task_queue_tests PROPERTIES UNITY_BUILD OFF)
+add_test(NAME mkw_team_warfare_task_queue_tests COMMAND mkw_team_warfare_task_queue_tests)
+set_tests_properties(mkw_team_warfare_task_queue_tests PROPERTIES TIMEOUT 30)
+
 target_link_libraries(mkw_memory_access_tests PRIVATE Threads::Threads)
 target_link_libraries(mkw_runtime_config_tests PRIVATE Threads::Threads)
 
